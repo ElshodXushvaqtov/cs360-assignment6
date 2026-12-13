@@ -1,0 +1,1 @@
+IDENTICAL: before and after CLI output match byte for byte (diff exit code 0)
