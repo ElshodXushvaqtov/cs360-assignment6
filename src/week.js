@@ -1,14 +1,15 @@
+import { elapsedHours } from "./dates.js";
+import { OVERDUE_AGE_HOURS } from "./policy.js";
+
+function isClosed(status) {
+  return status === "done";
+}
+
 export function isOverdueFor(createdAt, nowText, status) {
-  if (status === "done") {
+  if (isClosed(status)) {
     return false;
   }
 
-  const a = new Date(createdAt);
-  const b = new Date(nowText);
-
-  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
-    return false;
-  }
-
-  return (b.getTime() - a.getTime()) / 3600000 >= 24;
+  // NaN (invalid date) compares false, so invalid dates are never overdue.
+  return elapsedHours(createdAt, nowText) >= OVERDUE_AGE_HOURS;
 }

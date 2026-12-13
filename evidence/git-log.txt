@@ -1,0 +1,6 @@
+7481e46 RF-04: replace d, n, x with domain names and add named priority predicates
+edea9fb RF-03: move thresholds, ranks, and labels into src/policy.js
+7b93221 RF-02: split buildMaintenanceReport into counting, priority, sorting, and formatting steps
+eedc888 RF-01: replace duplicated date math with shared elapsedHours helper
+b42a700 Save baseline lint, test, and CLI output
+9e9d90a Add starter project
