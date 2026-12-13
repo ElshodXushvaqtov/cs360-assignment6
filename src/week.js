@@ -1,8 +1,12 @@
 import { elapsedHours } from "./dates.js";
 import { OVERDUE_AGE_HOURS } from "./policy.js";
 
+function isClosed(status) {
+  return status === "done";
+}
+
 export function isOverdueFor(createdAt, nowText, status) {
-  if (status === "done") {
+  if (isClosed(status)) {
     return false;
   }
 

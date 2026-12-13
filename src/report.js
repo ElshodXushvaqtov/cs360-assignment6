@@ -10,21 +10,31 @@ import {
   STATUS_RANK,
 } from "./policy.js";
 
-function statusLabel(st) {
-  return Object.hasOwn(STATUS_LABEL, st) ? STATUS_LABEL[st] : DEFAULT_STATUS_LABEL;
+function statusLabel(status) {
+  return Object.hasOwn(STATUS_LABEL, status)
+    ? STATUS_LABEL[status]
+    : DEFAULT_STATUS_LABEL;
 }
 
-function requestAge(item, nowText) {
-  const age = hoursSince(item.createdAt, nowText);
-  if (Number.isNaN(age)) {
-    throw new Error(`Invalid date in request ${item.id}`);
+function isHighPriority(impact, ageHours) {
+  return impact === "high" || ageHours >= HIGH_PRIORITY_AGE_HOURS;
+}
+
+function isMediumPriority(impact, ageHours) {
+  return impact === "medium" || ageHours >= MEDIUM_PRIORITY_AGE_HOURS;
+}
+
+function requestAge(request, nowText) {
+  const ageHours = hoursSince(request.createdAt, nowText);
+  if (Number.isNaN(ageHours)) {
+    throw new Error(`Invalid date in request ${request.id}`);
   }
-  return age;
+  return ageHours;
 }
 
 function countRequests(requests, nowText) {
   const counts = {
-    n: requests.length,
+    total: requests.length,
     open: 0,
     "in-progress": 0,
     blocked: 0,
@@ -33,11 +43,11 @@ function countRequests(requests, nowText) {
     overdue: 0,
   };
 
-  for (const item of requests) {
-    if (Object.hasOwn(STATUS_RANK, item.status)) {
-      counts[item.status] += 1;
+  for (const request of requests) {
+    if (Object.hasOwn(STATUS_RANK, request.status)) {
+      counts[request.status] += 1;
     }
-    if (isOverdueFor(item.createdAt, nowText, item.status)) {
+    if (isOverdueFor(request.createdAt, nowText, request.status)) {
       counts.overdue += 1;
     }
   }
@@ -45,30 +55,26 @@ function countRequests(requests, nowText) {
   return counts;
 }
 
-function assignPriority(impact, age) {
-  let x;
-  if (impact === "high") {
-    x = PRIORITY.HIGH;
-  } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
-    x = PRIORITY.HIGH;
-  } else if (impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
-    x = PRIORITY.MEDIUM;
-  } else {
-    x = PRIORITY.LOW;
+function assignPriority(impact, ageHours) {
+  if (isHighPriority(impact, ageHours)) {
+    return PRIORITY.HIGH;
   }
-  return x;
+  if (isMediumPriority(impact, ageHours)) {
+    return PRIORITY.MEDIUM;
+  }
+  return PRIORITY.LOW;
 }
 
-function toReportRow(item, nowText) {
-  const age = requestAge(item, nowText);
-  const x = assignPriority(item.impact, age);
+function toReportRow(request, nowText) {
+  const ageHours = requestAge(request, nowText);
+  const priority = assignPriority(request.impact, ageHours);
   return {
-    id: item.id,
-    priority: x,
-    priorityRank: PRIORITY_RANK[x],
-    age,
-    status: item.status,
-    title: item.title,
+    id: request.id,
+    priority,
+    priorityRank: PRIORITY_RANK[priority],
+    age: ageHours,
+    status: request.status,
+    title: request.title,
   };
 }
 
@@ -85,7 +91,7 @@ function compareRows(left, right) {
 function formatSummary(counts) {
   return [
     "MAINTENANCE REPORT",
-    `Total: ${counts.n}`,
+    `Total: ${counts.total}`,
     `Open: ${counts.open}`,
     `In progress: ${counts["in-progress"]}`,
     `Blocked: ${counts.blocked}`,
@@ -96,13 +102,13 @@ function formatSummary(counts) {
   ];
 }
 
-function formatRow(item) {
+function formatRow(row) {
   return [
-    item.id,
-    item.priority,
-    statusLabel(item.status),
-    formatAge(item.age),
-    item.title,
+    row.id,
+    row.priority,
+    statusLabel(row.status),
+    formatAge(row.age),
+    row.title,
   ].join(" | ");
 }
 
@@ -111,9 +117,11 @@ export function buildMaintenanceReport(requests, nowText) {
     throw new TypeError("requests must be an array");
   }
 
-  const d = requests.map((item) => toReportRow(item, nowText));
+  const rows = requests.map((request) => toReportRow(request, nowText));
   const counts = countRequests(requests, nowText);
-  d.sort(compareRows);
+  rows.sort(compareRows);
 
-  return [...formatSummary(counts), ...d.map(formatRow)].join("\n").trimEnd();
+  return [...formatSummary(counts), ...rows.map(formatRow)]
+    .join("\n")
+    .trimEnd();
 }
