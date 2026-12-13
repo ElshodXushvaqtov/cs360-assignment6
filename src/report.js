@@ -1,28 +1,17 @@
 import { formatAge, hoursSince } from "./format.js";
 import { isOverdueFor } from "./week.js";
-
-const statusRank = {
-  open: 1,
-  "in-progress": 2,
-  blocked: 3,
-  review: 4,
-  done: 5,
-};
+import {
+  DEFAULT_STATUS_LABEL,
+  HIGH_PRIORITY_AGE_HOURS,
+  MEDIUM_PRIORITY_AGE_HOURS,
+  PRIORITY,
+  PRIORITY_RANK,
+  STATUS_LABEL,
+  STATUS_RANK,
+} from "./policy.js";
 
 function statusLabel(st) {
-  if (st === "in-progress") {
-    return "In progress";
-  }
-  if (st === "blocked") {
-    return "Blocked";
-  }
-  if (st === "review") {
-    return "Review";
-  }
-  if (st === "done") {
-    return "Done";
-  }
-  return "Open";
+  return Object.hasOwn(STATUS_LABEL, st) ? STATUS_LABEL[st] : DEFAULT_STATUS_LABEL;
 }
 
 function requestAge(item, nowText) {
@@ -45,7 +34,7 @@ function countRequests(requests, nowText) {
   };
 
   for (const item of requests) {
-    if (Object.hasOwn(statusRank, item.status)) {
+    if (Object.hasOwn(STATUS_RANK, item.status)) {
       counts[item.status] += 1;
     }
     if (isOverdueFor(item.createdAt, nowText, item.status)) {
@@ -59,13 +48,13 @@ function countRequests(requests, nowText) {
 function assignPriority(impact, age) {
   let x;
   if (impact === "high") {
-    x = "HIGH";
-  } else if (age >= 72) {
-    x = "HIGH";
-  } else if (impact === "medium" || age >= 24) {
-    x = "MEDIUM";
+    x = PRIORITY.HIGH;
+  } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
+    x = PRIORITY.HIGH;
+  } else if (impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
+    x = PRIORITY.MEDIUM;
   } else {
-    x = "LOW";
+    x = PRIORITY.LOW;
   }
   return x;
 }
@@ -76,7 +65,7 @@ function toReportRow(item, nowText) {
   return {
     id: item.id,
     priority: x,
-    priorityRank: x === "HIGH" ? 3 : x === "MEDIUM" ? 2 : 1,
+    priorityRank: PRIORITY_RANK[x],
     age,
     status: item.status,
     title: item.title,
@@ -90,7 +79,7 @@ function compareRows(left, right) {
   if (left.age !== right.age) {
     return right.age - left.age;
   }
-  return statusRank[left.status] - statusRank[right.status];
+  return STATUS_RANK[left.status] - STATUS_RANK[right.status];
 }
 
 function formatSummary(counts) {
